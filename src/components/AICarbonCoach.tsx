@@ -75,7 +75,7 @@ Ask me anything about your current activity profile!`
 
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthenticatedApiHeaders(),
         body: JSON.stringify({
           messages: history,
           company,
