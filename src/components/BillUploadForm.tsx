@@ -7,6 +7,7 @@ import React, { useState, useRef } from "react";
 import { Facility, Activity, ActivityCategory, EMISSION_FACTORS } from "../types";
 import { FileUp, Sparkles, Loader2, AlertCircle, CheckCircle, HelpCircle, Edit } from "lucide-react";
 import { DEMO_BILL_EXTRACTION } from "../demoResponses";
+import { getAuthenticatedApiHeaders } from "../lib/api";
 
 interface BillUploadFormProps {
   facilities: Facility[];
