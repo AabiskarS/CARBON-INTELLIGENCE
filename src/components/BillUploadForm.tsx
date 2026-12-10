@@ -37,8 +37,8 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
   const [facilityId, setFacilityId] = useState(facilities[0]?.id || "");
   const [reviewDate, setReviewDate] = useState(new Date().toISOString().split("T")[0]);
   const [reviewPeriod, setReviewPeriod] = useState("");
-  const [reviewConsumption, setReviewConsumption] = useState<number>(0);
-  const [reviewCost, setReviewCost] = useState<number>(0);
+  const [reviewConsumption, setReviewConsumption] = useState<number>(Number.NaN);
+  const [reviewCost, setReviewCost] = useState<number>(Number.NaN);
   const [reviewFuelType, setReviewFuelType] = useState<'electricity' | 'natural_gas' | "">("");
 
   const [committed, setCommitted] = useState(false);
@@ -362,7 +362,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
               </label>
               <select
                 value={reviewFuelType}
-                onChange={(e) => setReviewFuelType(e.target.value as 'electricity' | 'natural_gas')}
+                onChange={(e) => setReviewFuelType(e.target.value as 'electricity' | 'natural_gas' | "")}
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
                 required
               >
@@ -400,6 +400,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
                 min="0"
                 step="any"
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
+                required
               />
             </div>
           </div>
