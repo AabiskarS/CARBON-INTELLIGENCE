@@ -9,6 +9,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import { DEMO_BILL_EXTRACTION, DEMO_INSIGHTS_REPORT, getDemoChatResponse } from "./src/demoResponses";
+import { isExplicitDemoRequest } from "./src/lib/demoMode";
 
 dotenv.config();
 
