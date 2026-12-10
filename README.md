@@ -54,12 +54,27 @@ recommendations.
 
 ## Security
 
-- **Zero-trust Firestore rules** — each user can only read/write 
+- **Zero-trust Firestore rules** — each user can only read/write
   their own data (`request.auth.uid == userId`)
-- **Gemini API key is server-side only** — never exposed to the 
-  browser
-- **AI proxy through Express** — the frontend never touches the 
-  Gemini SDK directly
+- **Firebase ID-token verification** — every non-demo AI API request
+  must include a signed-in user's bearer token; Express verifies it
+  with Firebase Admin and fails closed if credentials are missing.
+- **Public demo is static only** — explicit demo requests return canned
+  responses and never invoke Gemini or access user data.
+- **Gemini API key is server-side only** — never exposed to the browser.
+- **AI proxy through Express** — the frontend never touches the Gemini SDK directly.
+
+### Server authentication setup
+
+The Express server requires `FIREBASE_SERVICE_ACCOUNT_JSON` containing
+the Firebase service-account JSON. Add it as a secret in the Render
+service environment (or in an untracked local `.env` file).
+The service account must belong to the same Firebase project and have
+the Firebase Authentication permission required to check token revocation.
+Never commit the JSON key. Protected AI requests return HTTP 503 until
+this secret is configured; there is no anonymous fallback.
+
+Node.js 24.22.1 is pinned in `.node-version` for Firebase SDK compatibility.
 
 ---
 
@@ -93,9 +108,10 @@ devices.
     cd CARBON-INTELLIGENCE
     npm install
 
-Create `.env.local`:
+Create an untracked `.env` file:
 
     GEMINI_API_KEY=your_google_ai_studio_key
+    FIREBASE_SERVICE_ACCOUNT_JSON=your_firebase_service_account_json
 
 Then:
 
