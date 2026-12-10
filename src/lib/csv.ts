@@ -59,3 +59,29 @@ export function parseCsvRecords(input: string): string[][] {
 
   return records;
 }
+
+import { Activity, EMISSION_FACTORS } from "../types";
+
+export function isValidIsoDate(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function isFiniteNonNegative(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
+export function isCsvUnitCompatible(subType: Activity["subType"], rawUnit: string): boolean {
+  if (!rawUnit) return true;
+  const unit = rawUnit.toLowerCase();
+  const expected = EMISSION_FACTORS[subType].unit;
+  if (expected === "kWh") return unit === "kwh";
+  return ["litres", "liters", "litros"].includes(unit);
+}
+
+export function isDuplicateActivityRow(key: string, seen: Set<string>): boolean {
+  if (seen.has(key)) return true;
+  seen.add(key);
+  return false;
+}
