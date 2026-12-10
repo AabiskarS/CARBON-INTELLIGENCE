@@ -7,6 +7,7 @@
 - Missing, invalid, expired, or revoked tokens are rejected with HTTP 401.
 - Only a literal boolean `isDemo: true` or `isDemoMode: true` bypasses authentication. Those paths return static canned responses only and never call Gemini or access user data.
 - If the service-account secret is missing, malformed, from a different project, or lacks the required Auth permissions, protected requests fail closed with HTTP 503.
+- Authenticated AI endpoints are limited to 30 requests per user per minute in the current single-process server. A shared rate-limit store is required before scaling to multiple instances.
 
 ## Configure Render
 
