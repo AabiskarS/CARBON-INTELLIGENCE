@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from "react";
 import { Company, Activity } from "../types";
 import { MessageSquare, Send, Sparkles, Loader2, Bot, User, RefreshCw, BarChart, HardHat } from "lucide-react";
 import { getDemoChatResponse } from "../demoResponses";
+import { getAuthenticatedApiHeaders } from "../lib/api";
 
 interface AICarbonCoachProps {
   company: Company;
