@@ -9,6 +9,10 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import { DEMO_BILL_EXTRACTION, DEMO_INSIGHTS_REPORT, getDemoChatResponse } from "./src/demoResponses";
+import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import firebaseConfig from "./firebase-applet-config.json";
+import { createFirebaseAuthMiddleware, FirebaseAuthConfigurationError, isExplicitDemoRequest } from "./src/lib/firebaseAuth";
 
 dotenv.config();
 
@@ -17,6 +21,58 @@ const PORT = 3000;
 
 // High-limit parser for base64 uploads (like scanned bills)
 app.use(express.json({ limit: "25mb" }));
+
+// Firebase Admin is initialized lazily so the server can start without credentials.
+// Non-demo API requests fail closed with 503 until the deployment secret is configured.
+let firebaseAdminAuth: ReturnType<typeof getAuth> | null = null;
+
+function getFirebaseAdminAuth() {
+  if (firebaseAdminAuth) return firebaseAdminAuth;
+
+  const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!rawServiceAccount) {
+    throw new FirebaseAuthConfigurationError();
+  }
+
+  try {
+    const serviceAccount = JSON.parse(rawServiceAccount);
+    if (!serviceAccount.project_id || serviceAccount.project_id !== firebaseConfig.projectId) {
+      throw new Error("Service account project does not match the client Firebase project.");
+    }
+
+    const adminApp = getApps().find((item) => item.name === "carbon-ledger-auth") ??
+      initializeApp({
+        credential: cert(serviceAccount),
+        projectId: firebaseConfig.projectId,
+      }, "carbon-ledger-auth");
+
+    firebaseAdminAuth = getAuth(adminApp);
+    return firebaseAdminAuth;
+  } catch {
+    throw new FirebaseAuthConfigurationError();
+  }
+}
+
+const requireFirebaseAuth = createFirebaseAuthMiddleware(async (token) => {
+  try {
+    const decoded = await getFirebaseAdminAuth().verifyIdToken(token, true);
+    return { uid: decoded.uid };
+  } catch (error) {
+    if (error instanceof FirebaseAuthConfigurationError) throw error;
+
+    const code = (error as { code?: string })?.code;
+    if (code === "auth/invalid-credential" || code === "auth/insufficient-permission" || code === "auth/internal-error") {
+      throw new FirebaseAuthConfigurationError();
+    }
+    throw error;
+  }
+});
+
+// All API routes are protected. Only explicit demo requests can bypass auth,
+// and those paths return static canned data without invoking Gemini or Firestore.
+app.use("/api", requireFirebaseAuth);
+
+
 
 // Helper to translate Gemini API errors into user-friendly messages with appropriate HTTP status codes
 function handleGeminiError(error: any, fallbackMessage: string): { status: number; error: string } {
@@ -117,10 +173,10 @@ function getGeminiClient(): GoogleGenAI {
 // 1. Document Utility Bill Extractor Endpoint
 app.post("/api/upload-bill", async (req, res) => {
   try {
-    const { fileData, fileName, mimeType, isDemo } = req.body;
+    const { fileData, mimeType } = req.body;
 
-    // Return cached demo extraction if demo mode requested
-    if (isDemo || fileName?.toLowerCase().includes("demo") || req.body.isDemoMode) {
+    // Public demo requests return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       return res.json(DEMO_BILL_EXTRACTION);
     }
 
@@ -212,10 +268,10 @@ Respond in a valid JSON object structure with the fields defined below. Do not o
 // 3. Complex Enterprise AI Insights Generator
 app.post("/api/insights", async (req, res) => {
   try {
-    const { company, activities, isDemo } = req.body;
+    const { company, activities } = req.body;
 
-    // Return pre-written cached insights if in demo mode
-    if (isDemo || req.body.isDemoMode || company?.name === "Demo Enterprises, Lda." || company?.name?.toLowerCase().includes("demo")) {
+    // Public demo requests return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       return res.json(DEMO_INSIGHTS_REPORT);
     }
 
@@ -298,14 +354,14 @@ Format your output in a clean, highly structured JSON object.`;
 // 4. Corporate Carbon Coach Chat Endpoint
 app.post("/api/chat", async (req, res) => {
   try {
-    const { messages, company, activities, isDemo } = req.body;
+    const { messages, company, activities } = req.body;
 
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({ error: "A list of chat messages is required" });
     }
 
-    // Return pre-written cached chat responses in demo mode
-    if (isDemo || req.body.isDemoMode || company?.name === "Demo Enterprises, Lda." || company?.name?.toLowerCase().includes("demo")) {
+    // Public demo requests return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       const lastUserMsg = messages[messages.length - 1]?.content || "";
       const reply = getDemoChatResponse(lastUserMsg, messages.length);
       return res.json({ content: reply });
