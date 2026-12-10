@@ -113,7 +113,7 @@ export default function AIInsightsReport({ company, activities, isDemoMode }: AI
       }
     } catch (err) {
       setLoading(false);
-      setError("Network fault connecting with AI analysis backend. Ensure server.ts is running.");
+      setError(err instanceof Error ? err.message : "Network fault connecting with AI analysis backend.");
     }
   };
 
