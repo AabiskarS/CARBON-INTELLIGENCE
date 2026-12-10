@@ -124,7 +124,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
         setLoadingStep("Multimodal Gemini model analyzing layout of EDP/Iberdrola bill...");
         const response = await fetch("/api/upload-bill", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await getAuthenticatedApiHeaders(),
           body: JSON.stringify(payload),
         });
 
