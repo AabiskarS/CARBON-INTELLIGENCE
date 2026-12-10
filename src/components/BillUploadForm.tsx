@@ -7,6 +7,7 @@ import React, { useState, useRef } from "react";
 import { Facility, Activity, ActivityCategory, EMISSION_FACTORS } from "../types";
 import { FileUp, Sparkles, Loader2, AlertCircle, CheckCircle, HelpCircle, Edit } from "lucide-react";
 import { DEMO_BILL_EXTRACTION } from "../demoResponses";
+import { getAuthenticatedApiHeaders } from "../lib/api";
 
 interface BillUploadFormProps {
   facilities: Facility[];
@@ -123,7 +124,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
         setLoadingStep("Multimodal Gemini model analyzing layout of EDP/Iberdrola bill...");
         const response = await fetch("/api/upload-bill", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await getAuthenticatedApiHeaders(),
           body: JSON.stringify(payload),
         });
 
