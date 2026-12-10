@@ -9,6 +9,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import { DEMO_BILL_EXTRACTION, DEMO_INSIGHTS_REPORT, getDemoChatResponse } from "./src/demoResponses";
+import { isExplicitDemoRequest } from "./src/lib/demoMode";
 
 dotenv.config();
 
@@ -117,10 +118,10 @@ function getGeminiClient(): GoogleGenAI {
 // 1. Document Utility Bill Extractor Endpoint
 app.post("/api/upload-bill", async (req, res) => {
   try {
-    const { fileData, fileName, mimeType, isDemo } = req.body;
+    const { fileData, mimeType } = req.body;
 
-    // Return cached demo extraction if demo mode requested
-    if (isDemo || fileName?.toLowerCase().includes("demo") || req.body.isDemoMode) {
+    // Public demo requests may return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       return res.json(DEMO_BILL_EXTRACTION);
     }
 
@@ -212,10 +213,10 @@ Respond in a valid JSON object structure with the fields defined below. Do not o
 // 3. Complex Enterprise AI Insights Generator
 app.post("/api/insights", async (req, res) => {
   try {
-    const { company, activities, isDemo } = req.body;
+    const { company, activities } = req.body;
 
-    // Return pre-written cached insights if in demo mode
-    if (isDemo || req.body.isDemoMode || company?.name === "Demo Enterprises, Lda." || company?.name?.toLowerCase().includes("demo")) {
+    // Public demo requests may return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       return res.json(DEMO_INSIGHTS_REPORT);
     }
 
@@ -298,14 +299,14 @@ Format your output in a clean, highly structured JSON object.`;
 // 4. Corporate Carbon Coach Chat Endpoint
 app.post("/api/chat", async (req, res) => {
   try {
-    const { messages, company, activities, isDemo } = req.body;
+    const { messages, company, activities } = req.body;
 
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({ error: "A list of chat messages is required" });
     }
 
-    // Return pre-written cached chat responses in demo mode
-    if (isDemo || req.body.isDemoMode || company?.name === "Demo Enterprises, Lda." || company?.name?.toLowerCase().includes("demo")) {
+    // Public demo requests may return only static canned content.
+    if (isExplicitDemoRequest(req.body)) {
       const lastUserMsg = messages[messages.length - 1]?.content || "";
       const reply = getDemoChatResponse(lastUserMsg, messages.length);
       return res.json({ content: reply });
