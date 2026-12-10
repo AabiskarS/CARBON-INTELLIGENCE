@@ -70,7 +70,8 @@ The Express server requires `FIREBASE_SERVICE_ACCOUNT_JSON` containing
 the Firebase service-account JSON. Add it as a secret in the Render
 service environment (or in an untracked local `.env.local` file).
 The service account must belong to the same Firebase project and have
-permission to verify ID-token revocation. Never commit the JSON key.
+the Firebase Authentication permission required to check token revocation.
+Never commit the JSON key.
 The server returns HTTP 503 for non-demo AI requests until this secret
 is configured; it does not fall back to anonymous access.
 
@@ -109,9 +110,10 @@ devices.
     cd CARBON-INTELLIGENCE
     npm install
 
-Create `.env.local`:
+Create an untracked `.env` file:
 
     GEMINI_API_KEY=your_google_ai_studio_key
+    FIREBASE_SERVICE_ACCOUNT_JSON=your_firebase_service_account_json
 
 Then:
 
