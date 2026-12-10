@@ -26,7 +26,7 @@
 
 ## Local development
 
-Put the service-account JSON into an untracked `.env.local` file or export `FIREBASE_SERVICE_ACCOUNT_JSON` in the shell before starting the server. Keep `.env.local` out of Git. The app can start without the secret, but protected AI API requests will return HTTP 503 until it is present.
+Put the service-account JSON into an untracked `.env` file or export `FIREBASE_SERVICE_ACCOUNT_JSON` in the shell before starting the server. Keep `.env` out of Git. The app can start without the secret, but protected AI API requests will return HTTP 503 until it is present.
 
 ## Validation
 
