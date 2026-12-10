@@ -143,7 +143,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
         }
       } catch (err: any) {
         setLoading(false);
-        setError("Network error contacting document extraction server. Please check your developer terminal logs.");
+        setError(err instanceof Error ? err.message : "Network error contacting document extraction server.");
       }
     };
 
