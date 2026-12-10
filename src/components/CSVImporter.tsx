@@ -5,7 +5,7 @@
 
 import React, { useState, useRef } from "react";
 import { Facility, Activity, ActivityCategory, EMISSION_FACTORS } from "../types";
-import { parseCsvRecords } from "../lib/csv";
+import { parseCsvRecords, isValidIsoDate, isFiniteNonNegative, isCsvUnitCompatible, isDuplicateActivityRow } from "../lib/csv";
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Layers } from "lucide-react";
 
 interface CSVImporterProps {
@@ -110,8 +110,7 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         let error = "";
 
         // Validate date
-        const parsedDate = new Date(`${rawDate}T00:00:00.000Z`);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== rawDate) {
+        if (!isValidIsoDate(rawDate)) {
           isValid = false;
           error = "Date must be a real calendar date in YYYY-MM-DD format.";
         }
@@ -167,29 +166,23 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
 
         // Validate numeric values and subtype/unit compatibility before calculating.
         const expectedUnit = EMISSION_FACTORS[subType].unit;
-        if (!Number.isFinite(rawValue) || rawValue < 0) {
+        if (!isFiniteNonNegative(rawValue)) {
           isValid = false;
           error = "Measurement value must be a finite, non-negative number.";
         }
-        if (rawUnit && !["kwh", "litres", "liters", "litros"].includes(rawUnit)) {
-          isValid = false;
-          error = "Unit must be kWh or litres.";
-        }
-        if (rawUnit && ((expectedUnit === "kWh" && rawUnit !== "kwh") || (expectedUnit === "litres" && !["litres", "liters", "litros"].includes(rawUnit)))) {
+        if (rawUnit && !isCsvUnitCompatible(subType, rawUnit)) {
           isValid = false;
           error = `Unit does not match the selected subtype (${expectedUnit}).`;
         }
-        if (rawCost !== undefined && (!Number.isFinite(rawCost) || rawCost < 0)) {
+        if (rawCost !== undefined && !isFiniteNonNegative(rawCost)) {
           isValid = false;
           error = "Cost must be a finite, non-negative number when provided.";
         }
 
         const duplicateKey = [rawDate, matchedFacility?.id || rawFacility.toLowerCase(), category, subType, rawValue, expectedUnit].join("|");
-        if (seenRows.has(duplicateKey)) {
+        if (isDuplicateActivityRow(duplicateKey, seenRows)) {
           isValid = false;
           error = "Duplicate activity row detected.";
-        } else {
-          seenRows.add(duplicateKey);
         }
 
         let calcEmissions = 0;
