@@ -97,9 +97,10 @@ Ask me anything about your current activity profile!`
       }
     } catch (err) {
       setSending(false);
+      const errorMessage = err instanceof Error ? err.message : "Network error contacting the AI service.";
       setMessages((prev) => [
-        ...prev, 
-        { role: "bot", content: "❌ Network error. Verify that the server.ts backend is responding." }
+        ...prev,
+        { role: "bot", content: `⚠️ ${errorMessage}` }
       ]);
     }
   };
