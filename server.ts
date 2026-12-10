@@ -9,7 +9,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import { DEMO_BILL_EXTRACTION, DEMO_INSIGHTS_REPORT, getDemoChatResponse } from "./src/demoResponses";
-import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import firebaseConfig from "./firebase-applet-config.json";
 import { createFirebaseAuthMiddleware, FirebaseAuthConfigurationError, isExplicitDemoRequest } from "./src/lib/firebaseAuth";
