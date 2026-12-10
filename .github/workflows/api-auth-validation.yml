@@ -1,6 +1,9 @@
 name: API authentication validation
 
 on:
+  push:
+    branches:
+      - dev/phase1-api-auth
   pull_request:
     branches:
       - main
@@ -14,7 +17,7 @@ permissions:
 
 jobs:
   validate:
-    if: github.event.pull_request.head.ref == 'dev/phase1-api-auth' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.event.pull_request.head.ref == 'dev/phase1-api-auth' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
