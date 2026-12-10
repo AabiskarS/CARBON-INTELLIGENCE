@@ -133,9 +133,9 @@ Open http://localhost:3000
 ## About
 
 Built as a portfolio project for a **Bachelor's in Engenharia 
-Informática** at **Instituto Politécnico de Bragança**. Explores 
+Informática** at **Universidade Politécnico de Bragança**. Explores 
 applied AI, cloud-native data architecture, and regulatory domain 
-modeling (CSRD / ESRS / GHG Protocol).
+modelling (CSRD / ESRS / GHG Protocol).
 
 ---
 
