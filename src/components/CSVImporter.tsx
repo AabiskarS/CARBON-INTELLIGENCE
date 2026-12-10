@@ -132,15 +132,34 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         let subType: Activity['subType'] = "electricity";
 
         const normCat = rawCategory.toLowerCase();
+        const normSubtype = rawSubtype.replace(/[\\s-]+/g, "_");
         if (normCat.includes("electricity") || normCat.includes("scope2")) {
           category = "scope2_electricity";
           subType = "electricity";
+          if (normSubtype && normSubtype !== "electricity") {
+            isValid = false;
+            error = "Scope 2 electricity rows must use the electricity subtype.";
+          }
         } else if (normCat.includes("stationary") || normCat.includes("gas") || normCat.includes("heating")) {
           category = "scope1_stationary";
-          subType = rawSubtype.includes("gas") ? "natural_gas" : "diesel";
+          if (!normSubtype || normSubtype === "diesel") {
+            subType = "diesel";
+          } else if (normSubtype === "gas" || normSubtype === "natural_gas") {
+            subType = "natural_gas";
+          } else {
+            isValid = false;
+            error = "Stationary combustion subtype must be diesel or natural_gas.";
+          }
         } else if (normCat.includes("mobile") || normCat.includes("fleet") || normCat.includes("car")) {
           category = "scope1_mobile";
-          subType = rawSubtype.includes("petrol") || rawSubtype.includes("gasolina") ? "petrol" : "diesel";
+          if (!normSubtype || normSubtype === "diesel") {
+            subType = "diesel";
+          } else if (normSubtype === "petrol" || normSubtype === "gasolina") {
+            subType = "petrol";
+          } else {
+            isValid = false;
+            error = "Mobile combustion subtype must be diesel or petrol.";
+          }
         } else {
           isValid = false;
           error = `Category must be 'scope1_stationary', 'scope1_mobile', or 'scope2_electricity'.`;
