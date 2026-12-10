@@ -89,6 +89,7 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
       }
 
       const rowsToImport: ParsedRow[] = [];
+      const seenRows = new Set<string>();
 
       for (let i = 1; i < records.length; i++) {
         const columns = records[i].map(col => col.trim());
@@ -97,19 +98,22 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         const rawDate = columns[dateIdx] || "";
         const rawFacility = columns[facilityIdx] || "";
         const rawCategory = columns[categoryIdx] || "";
-        const rawValue = Number(columns[valueIdx]);
+        const rawValueText = columns[valueIdx] || "";
+        const rawValue = rawValueText === "" ? Number.NaN : Number(rawValueText);
         const rawUnit = (columns[unitIdx] || "").toLowerCase();
         const rawSubtype = (columns[subtypeIdx] || "").toLowerCase();
-        const rawCost = costIdx !== -1 && columns[costIdx] ? Number(columns[costIdx]) : undefined;
+        const rawCostText = costIdx !== -1 ? (columns[costIdx] || "") : "";
+        const rawCost = rawCostText === "" ? undefined : Number(rawCostText);
         const rawDesc = descIdx !== -1 ? columns[descIdx] || "" : "CSV Ingestion Load";
 
         let isValid = true;
         let error = "";
 
         // Validate date
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        const parsedDate = new Date(`${rawDate}T00:00:00.000Z`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== rawDate) {
           isValid = false;
-          error = "Date must be in absolute YYYY-MM-DD format.";
+          error = "Date must be a real calendar date in YYYY-MM-DD format.";
         }
 
         // Match facility
@@ -142,16 +146,36 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
           error = `Category must be 'scope1_stationary', 'scope1_mobile', or 'scope2_electricity'.`;
         }
 
-        // Calculate emissions preview if valid
-        let calcEmissions = 0;
-        if (isValid && !isNaN(rawValue)) {
-          const factorObj = EMISSION_FACTORS[subType];
-          if (factorObj) {
-            calcEmissions = rawValue * factorObj.factor;
-          }
-        } else {
+        // Validate numeric values and subtype/unit compatibility before calculating.
+        const expectedUnit = EMISSION_FACTORS[subType].unit;
+        if (!Number.isFinite(rawValue) || rawValue < 0) {
           isValid = false;
-          if (!error) error = "Measurement value must be a valid positive number.";
+          error = "Measurement value must be a finite, non-negative number.";
+        }
+        if (rawUnit && !["kwh", "litres", "liters", "litros"].includes(rawUnit)) {
+          isValid = false;
+          error = "Unit must be kWh or litres.";
+        }
+        if (rawUnit && ((expectedUnit === "kWh" && rawUnit !== "kwh") || (expectedUnit === "litres" && !["litres", "liters", "litros"].includes(rawUnit)))) {
+          isValid = false;
+          error = `Unit does not match the selected subtype (${expectedUnit}).`;
+        }
+        if (rawCost !== undefined && (!Number.isFinite(rawCost) || rawCost < 0)) {
+          isValid = false;
+          error = "Cost must be a finite, non-negative number when provided.";
+        }
+
+        const duplicateKey = [rawDate, matchedFacility?.id || rawFacility.toLowerCase(), category, subType, rawValue, expectedUnit].join("|");
+        if (seenRows.has(duplicateKey)) {
+          isValid = false;
+          error = "Duplicate activity row detected.";
+        } else {
+          seenRows.add(duplicateKey);
+        }
+
+        let calcEmissions = 0;
+        if (isValid) {
+          calcEmissions = rawValue * EMISSION_FACTORS[subType].factor;
         }
 
         rowsToImport.push({
@@ -160,8 +184,8 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
           facilityId: matchedFacility?.id || "unassigned",
           category,
           subType,
-          value: isNaN(rawValue) ? 0 : rawValue,
-          unit: (rawUnit === "litres" || rawUnit === "litros") ? "litres" : "kWh",
+          value: Number.isFinite(rawValue) ? rawValue : 0,
+          unit: expectedUnit,
           cost: rawCost,
           description: rawDesc || `CSV line ${i}`,
           isValid,
