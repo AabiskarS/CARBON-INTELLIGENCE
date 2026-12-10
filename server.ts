@@ -10,6 +10,10 @@ import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import { DEMO_BILL_EXTRACTION, DEMO_INSIGHTS_REPORT, getDemoChatResponse } from "./src/demoResponses";
 import { isExplicitDemoRequest } from "./src/lib/demoMode";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import firebaseConfig from "./firebase-applet-config.json";
+import { createFirebaseAuthMiddleware, FirebaseAuthConfigurationError } from "./src/lib/firebaseAuth";
 
 dotenv.config();
 
@@ -18,6 +22,57 @@ const PORT = 3000;
 
 // High-limit parser for base64 uploads (like scanned bills)
 app.use(express.json({ limit: "25mb" }));
+
+// Firebase Admin is initialized lazily so the server can start without credentials.
+// Non-demo API requests fail closed with 503 until the deployment secret is configured.
+let firebaseAdminAuth: ReturnType<typeof getAuth> | null = null;
+
+function getFirebaseAdminAuth() {
+  if (firebaseAdminAuth) return firebaseAdminAuth;
+
+  const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!rawServiceAccount) {
+    throw new FirebaseAuthConfigurationError();
+  }
+
+  try {
+    const serviceAccount = JSON.parse(rawServiceAccount);
+    if (!serviceAccount.project_id || serviceAccount.project_id !== firebaseConfig.projectId) {
+      throw new Error("Service account project does not match the client Firebase project.");
+    }
+
+    const adminApp = getApps().find((item) => item.name === "carbon-ledger-auth") ??
+      initializeApp({
+        credential: cert(serviceAccount),
+        projectId: firebaseConfig.projectId,
+      }, "carbon-ledger-auth");
+
+    firebaseAdminAuth = getAuth(adminApp);
+    return firebaseAdminAuth;
+  } catch {
+    throw new FirebaseAuthConfigurationError();
+  }
+}
+
+const requireFirebaseAuth = createFirebaseAuthMiddleware(async (token) => {
+  try {
+    const decoded = await getFirebaseAdminAuth().verifyIdToken(token, true);
+    return { uid: decoded.uid };
+  } catch (error) {
+    if (error instanceof FirebaseAuthConfigurationError) throw error;
+
+    const code = (error as { code?: string })?.code;
+    if (code === "auth/invalid-credential" || code === "auth/insufficient-permission" || code === "auth/internal-error") {
+      throw new FirebaseAuthConfigurationError();
+    }
+    throw error;
+  }
+});
+
+// All API routes are protected. Only explicit demo requests can bypass auth,
+// and those paths return static canned data without invoking Gemini or Firestore.
+app.use("/api", requireFirebaseAuth);
+
 
 // Helper to translate Gemini API errors into user-friendly messages with appropriate HTTP status codes
 function handleGeminiError(error: any, fallbackMessage: string): { status: number; error: string } {

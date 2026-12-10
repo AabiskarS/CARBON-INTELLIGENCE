@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from "react";
 import { Company, Activity } from "../types";
 import { MessageSquare, Send, Sparkles, Loader2, Bot, User, RefreshCw, BarChart, HardHat } from "lucide-react";
 import { getDemoChatResponse } from "../demoResponses";
+import { getAuthenticatedApiHeaders } from "../lib/api";
 
 interface AICarbonCoachProps {
   company: Company;
@@ -74,7 +75,7 @@ Ask me anything about your current activity profile!`
 
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthenticatedApiHeaders(),
         body: JSON.stringify({
           messages: history,
           company,
@@ -96,9 +97,10 @@ Ask me anything about your current activity profile!`
       }
     } catch (err) {
       setSending(false);
+      const errorMessage = err instanceof Error ? err.message : "Network error contacting the AI service.";
       setMessages((prev) => [
-        ...prev, 
-        { role: "bot", content: "❌ Network error. Verify that the server.ts backend is responding." }
+        ...prev,
+        { role: "bot", content: `⚠️ ${errorMessage}` }
       ]);
     }
   };
