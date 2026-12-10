@@ -15,6 +15,7 @@ import { getAuth } from "firebase-admin/auth";
 import firebaseConfig from "./firebase-applet-config.json";
 import { createFirebaseAuthMiddleware, createUserRateLimitMiddleware, FirebaseAuthConfigurationError } from "./src/lib/firebaseAuth";
 import { normalizeInvoiceExtraction } from "./src/lib/invoiceExtraction";
+import { isValidChatMessages, isValidInsightsPayload, isValidInvoiceUploadPayload } from "./src/lib/apiValidation";
 
 dotenv.config();
 
@@ -181,14 +182,7 @@ app.post("/api/upload-bill", async (req, res) => {
       return res.json(DEMO_BILL_EXTRACTION);
     }
 
-    const allowedMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
-    if (
-      typeof fileData !== "string" ||
-      fileData.length === 0 ||
-      fileData.length > 20_000_000 ||
-      typeof mimeType !== "string" ||
-      !allowedMimeTypes.has(mimeType)
-    ) {
+    if (!isValidInvoiceUploadPayload(fileData, mimeType)) {
       return res.status(400).json({ error: "A valid PDF, PNG, or JPEG invoice under the upload size limit is required." });
     }
 
@@ -294,15 +288,7 @@ app.post("/api/insights", async (req, res) => {
       return res.json(DEMO_INSIGHTS_REPORT);
     }
 
-    if (
-      !company ||
-      typeof company !== "object" ||
-      typeof company.name !== "string" ||
-      company.name.trim().length === 0 ||
-      company.name.length > 200 ||
-      !activities ||
-      typeof activities !== "object"
-    ) {
+    if (!isValidInsightsPayload(company, activities)) {
       return res.status(400).json({ error: "Valid company details and activity data are required." });
     }
 
@@ -383,18 +369,7 @@ app.post("/api/chat", async (req, res) => {
   try {
     const { messages, company, activities } = req.body;
 
-    if (
-      !Array.isArray(messages) ||
-      messages.length === 0 ||
-      messages.length > 40 ||
-      messages.some((message: any) =>
-        !message ||
-        typeof message.content !== "string" ||
-        message.content.length === 0 ||
-        message.content.length > 6_000 ||
-        !["user", "bot", "assistant"].includes(message.role)
-      )
-    ) {
+    if (!isValidChatMessages(messages)) {
       return res.status(400).json({ error: "A valid list of up to 40 chat messages is required." });
     }
 
