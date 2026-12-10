@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsvRecords } from "../src/lib/csv";
+import { parseCsvRecords, isValidIsoDate, isFiniteNonNegative, isCsvUnitCompatible, isDuplicateActivityRow } from "../src/lib/csv";
 
 describe("parseCsvRecords", () => {
   it("parses ordinary comma-separated records", () => {
@@ -33,5 +33,35 @@ describe("parseCsvRecords", () => {
 
   it("rejects unexpected characters after a closing quote", () => {
     expect(() => parseCsvRecords('a,b\n1,"value"x')).toThrow("Unexpected character");
+  });
+});
+
+describe("CSV activity validation helpers", () => {
+  it("accepts real ISO dates and rejects impossible calendar dates", () => {
+    expect(isValidIsoDate("2026-02-28")).toBe(true);
+    expect(isValidIsoDate("2026-02-30")).toBe(false);
+    expect(isValidIsoDate("28/02/2026")).toBe(false);
+  });
+
+  it("accepts only finite non-negative measurements", () => {
+    expect(isFiniteNonNegative(0)).toBe(true);
+    expect(isFiniteNonNegative(12.5)).toBe(true);
+    expect(isFiniteNonNegative(-1)).toBe(false);
+    expect(isFiniteNonNegative(Number.NaN)).toBe(false);
+    expect(isFiniteNonNegative(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
+  it("checks units against fuel subtype", () => {
+    expect(isCsvUnitCompatible("electricity", "kWh")).toBe(true);
+    expect(isCsvUnitCompatible("natural_gas", "kWh")).toBe(true);
+    expect(isCsvUnitCompatible("diesel", "litres")).toBe(true);
+    expect(isCsvUnitCompatible("petrol", "kWh")).toBe(false);
+    expect(isCsvUnitCompatible("electricity", "litres")).toBe(false);
+  });
+
+  it("detects duplicate activity keys deterministically", () => {
+    const seen = new Set<string>();
+    expect(isDuplicateActivityRow("row-1", seen)).toBe(false);
+    expect(isDuplicateActivityRow("row-1", seen)).toBe(true);
   });
 });
