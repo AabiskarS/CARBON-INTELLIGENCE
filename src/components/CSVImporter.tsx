@@ -5,6 +5,7 @@
 
 import React, { useState, useRef } from "react";
 import { Facility, Activity, ActivityCategory, EMISSION_FACTORS } from "../types";
+import { parseCsvRecords } from "../lib/csv";
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Layers } from "lucide-react";
 
 interface CSVImporterProps {
@@ -63,15 +64,15 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         return;
       }
 
-      const lines = text.split(/\r?\n/);
-      if (lines.length < 2) {
+      const records = parseCsvRecords(text);
+      if (records.length < 2) {
         setErrorMsg("CSV must contain at least a header row and one transactional activity line.");
         return;
       }
 
       // Read header keys
       // Expected headers: date, facility, category, value, unit, subtype, cost, description
-      const headers = lines[0].toLowerCase().split(",").map(h => h.trim().replace(/['"]/g, ""));
+      const headers = records[0].map(h => h.trim().toLowerCase());
       
       const dateIdx = headers.indexOf("date");
       const facilityIdx = headers.indexOf("facility");
@@ -89,12 +90,9 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
 
       const rowsToImport: ParsedRow[] = [];
 
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line) continue; // Skip blank lines
-
-        // Parse line respecting quotes optionally (basic split is fully adequate for simple CSV rows)
-        const columns = line.split(",").map(col => col.trim().replace(/['"]/g, ""));
+      for (let i = 1; i < records.length; i++) {
+        const columns = records[i].map(col => col.trim());
+        if (columns.every(col => col === "")) continue; // Skip blank records
         
         const rawDate = columns[dateIdx] || "";
         const rawFacility = columns[facilityIdx] || "";
