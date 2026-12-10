@@ -72,7 +72,8 @@ service environment (or in an untracked local `.env` file).
 The service account must belong to the same Firebase project and have
 the Firebase Authentication permission required to check token revocation.
 Never commit the JSON key. Protected AI requests return HTTP 503 until
-this secret is configured; there is no anonymous fallback.
+this secret is configured; there is no anonymous fallback. Authenticated AI
+requests are limited to 30 per user per minute.
 
 Node.js 24.22.1 is pinned in `.node-version` for Firebase SDK compatibility.
 
