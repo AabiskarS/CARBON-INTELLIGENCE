@@ -54,12 +54,28 @@ recommendations.
 
 ## Security
 
-- **Zero-trust Firestore rules** — each user can only read/write 
+- **Zero-trust Firestore rules** — each user can only read/write
   their own data (`request.auth.uid == userId`)
-- **Gemini API key is server-side only** — never exposed to the 
-  browser
-- **AI proxy through Express** — the frontend never touches the 
-  Gemini SDK directly
+- **Firebase ID-token verification** — every non-demo AI API request
+  must include a signed-in user's bearer token; the Express server
+  verifies it with Firebase Admin and fails closed if credentials are missing.
+- **Public demo is static only** — only explicit demo requests return
+  canned responses; they never invoke Gemini or access user data.
+- **Gemini API key is server-side only** — never exposed to the browser.
+- **AI proxy through Express** — the frontend never touches the Gemini SDK directly.
+
+### Server authentication setup
+
+The Express server requires `FIREBASE_SERVICE_ACCOUNT_JSON` containing
+the Firebase service-account JSON. Add it as a secret in the Render
+service environment (or in an untracked local `.env.local` file).
+The service account must belong to the same Firebase project and have
+permission to verify ID-token revocation. Never commit the JSON key.
+The server returns HTTP 503 for non-demo AI requests until this secret
+is configured; it does not fall back to anonymous access.
+
+Node.js 24.22.1 is pinned in `.node-version` for the Firebase SDK
+runtime requirements.
 
 ---
 
