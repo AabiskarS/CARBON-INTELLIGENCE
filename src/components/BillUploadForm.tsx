@@ -24,20 +24,23 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
   
   // Extracted preview variables
   const [extractedData, setExtractedData] = useState<{
-    billingPeriod: string;
-    consumptionKWh: number;
-    totalCostEur: number;
-    fuelType: 'electricity' | 'natural_gas';
+    billingPeriod: string | null;
+    consumptionKWh: number | null;
+    totalCostEur: number | null;
+    fuelType: 'electricity' | 'natural_gas' | null;
+    extractedSuccessfully: boolean;
     explanation: string;
+    warnings: string[];
+    reviewRequired: boolean;
   } | null>(null);
 
   // Review fields
   const [facilityId, setFacilityId] = useState(facilities[0]?.id || "");
   const [reviewDate, setReviewDate] = useState(new Date().toISOString().split("T")[0]);
   const [reviewPeriod, setReviewPeriod] = useState("");
-  const [reviewConsumption, setReviewConsumption] = useState<number>(0);
-  const [reviewCost, setReviewCost] = useState<number>(0);
-  const [reviewFuelType, setReviewFuelType] = useState<'electricity' | 'natural_gas'>('electricity');
+  const [reviewConsumption, setReviewConsumption] = useState<number>(Number.NaN);
+  const [reviewCost, setReviewCost] = useState<number>(Number.NaN);
+  const [reviewFuelType, setReviewFuelType] = useState<'electricity' | 'natural_gas' | "">("");
 
   const [committed, setCommitted] = useState(false);
 
@@ -134,10 +137,10 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
         if (response.ok) {
           setExtractedData(result);
           // Pre-fill review inputs
-          setReviewPeriod(result.billingPeriod || "Extracted Period");
-          setReviewConsumption(result.consumptionKWh || 0);
-          setReviewCost(result.totalCostEur || 0);
-          setReviewFuelType(result.fuelType || "electricity");
+          setReviewPeriod(result.billingPeriod ?? "");
+          setReviewConsumption(result.consumptionKWh ?? Number.NaN);
+          setReviewCost(result.totalCostEur ?? Number.NaN);
+          setReviewFuelType(result.fuelType ?? "");
         } else {
           setError(result.error || "Gemini could not identify consumption on this receipt. Verify quality and try again.");
         }
@@ -157,7 +160,28 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
 
   const handleCommitReview = () => {
     if (!facilityId) {
-      alert("Please select a controlled facility boundary before committing.");
+      setError("Please select a controlled facility boundary before committing.");
+      return;
+    }
+    if (!reviewPeriod.trim()) {
+      setError("Billing period is missing. Enter or correct it before committing.");
+      return;
+    }
+    const parsedReviewDate = new Date(`${reviewDate}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(reviewDate) || Number.isNaN(parsedReviewDate.getTime()) || parsedReviewDate.toISOString().slice(0, 10) !== reviewDate) {
+      setError("Enter a valid filing date before committing.");
+      return;
+    }
+    if (!reviewFuelType) {
+      setError("Select the fuel type before committing.");
+      return;
+    }
+    if (!Number.isFinite(reviewConsumption) || reviewConsumption < 0) {
+      setError("Consumption is missing or invalid. Enter a finite, non-negative value.");
+      return;
+    }
+    if (!Number.isFinite(reviewCost) || reviewCost < 0) {
+      setError("Total cost is missing or invalid. Enter a finite, non-negative value.");
       return;
     }
 
@@ -170,7 +194,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
       subType: reviewFuelType,
       value: Number(reviewConsumption),
       unit: "kWh",
-      cost: reviewCost > 0 ? Number(reviewCost) : (null as any),
+      cost: Number(reviewCost),
       description: `AI Extracted EDP/Invoice - Billing Period: "${reviewPeriod}"`
     });
 
@@ -273,6 +297,14 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
               <div>
                 <span className="font-semibold text-slate-800">Extracted metadata feedback:</span>
                 {" "}{extractedData.explanation}
+                {extractedData.reviewRequired && (
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                    <p className="font-semibold">Manual verification required. Missing or uncertain fields are left blank and must be completed before posting.</p>
+                    <ul className="mt-1 list-disc pl-4">
+                      {(extractedData.warnings || []).map((warning, index) => <li key={index}>{warning}</li>)}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -331,10 +363,11 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
               </label>
               <select
                 value={reviewFuelType}
-                onChange={(e) => setReviewFuelType(e.target.value as 'electricity' | 'natural_gas')}
+                onChange={(e) => setReviewFuelType(e.target.value as 'electricity' | 'natural_gas' | "")}
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
                 required
               >
+                <option value="">Select fuel type...</option>
                 <option value="electricity">Direct Grid Electricity (Scope 2)</option>
                 <option value="natural_gas">Natural Gas Pipeline (Scope 1)</option>
               </select>
@@ -348,9 +381,9 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
               </label>
               <input
                 type="number"
-                value={reviewConsumption}
-                onChange={(e) => setReviewConsumption(Number(e.target.value))}
-                min="0.1"
+                value={Number.isFinite(reviewConsumption) ? reviewConsumption : ""}
+                onChange={(e) => setReviewConsumption(e.target.value === "" ? Number.NaN : Number(e.target.value))}
+                min="0"
                 step="any"
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
                 required
@@ -363,11 +396,12 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
               </label>
               <input
                 type="number"
-                value={reviewCost}
-                onChange={(e) => setReviewCost(Number(e.target.value))}
+                value={Number.isFinite(reviewCost) ? reviewCost : ""}
+                onChange={(e) => setReviewCost(e.target.value === "" ? Number.NaN : Number(e.target.value))}
                 min="0"
                 step="any"
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
+                required
               />
             </div>
           </div>
@@ -376,12 +410,14 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
           <div className="p-4 bg-teal-50/50 rounded-xl border border-teal-200 flex items-center justify-between">
             <div className="text-xs text-slate-600">
               <span className="font-semibold block text-slate-700">Ledger accounting preview:</span>
-              Category: {reviewFuelType === "electricity" ? "Scope 2 electricity" : "Scope 1 stationary"} @ {EMISSION_FACTORS[reviewFuelType]?.factor} kg CO2e/kWh
+              Category: {reviewFuelType === "electricity" ? "Scope 2 electricity" : reviewFuelType === "natural_gas" ? "Scope 1 stationary" : "Select fuel type"} {reviewFuelType ? `@ ${EMISSION_FACTORS[reviewFuelType].factor} kg CO2e/kWh` : ""}
             </div>
             <div className="text-right">
               <p className="text-[11px] text-slate-500 uppercase font-semibold">Commit emissions output:</p>
               <p className="text-base font-black text-teal-800 font-mono">
-                {(reviewConsumption * (EMISSION_FACTORS[reviewFuelType]?.factor || 0)).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg CO2e
+                {Number.isFinite(reviewConsumption) && reviewFuelType
+                  ? (reviewConsumption * EMISSION_FACTORS[reviewFuelType].factor).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " kg CO2e"
+                  : "Complete required fields"}
               </p>
             </div>
           </div>
