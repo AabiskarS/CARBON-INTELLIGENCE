@@ -93,7 +93,7 @@ export default function AIInsightsReport({ company, activities, isDemoMode }: AI
     try {
       const response = await fetch("/api/insights", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthenticatedApiHeaders(),
         body: JSON.stringify({
           company,
           activities: {
