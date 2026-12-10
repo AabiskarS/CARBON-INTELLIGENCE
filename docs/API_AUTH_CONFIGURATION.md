@@ -9,6 +9,10 @@
 - If the service-account secret is missing, malformed, from a different project, or lacks the required Auth permissions, protected requests fail closed with HTTP 503.
 - Authenticated AI endpoints are limited to 30 requests per user per minute in the current single-process server. A shared rate-limit store is required before scaling to multiple instances.
 
+## Data ownership boundary
+
+The current Express AI routes do not read or write Firestore. They process only the authenticated caller's request payload to generate a response. Company and activity objects are untrusted client input; shape validation does not prove ownership or accuracy. The server attaches the verified UID to the request context for rate limiting. If server-side Firestore access is introduced later, every document read/write must be scoped to that verified UID, never to a client-supplied user ID.
+
 ## Configure Render
 
 1. Open the Render service for CarbonLedger.
