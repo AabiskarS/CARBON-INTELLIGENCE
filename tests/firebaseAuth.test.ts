@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createFirebaseAuthMiddleware,
+  createUserRateLimitMiddleware,
   FirebaseAuthConfigurationError,
 } from "../src/lib/firebaseAuth";
 
@@ -87,5 +88,53 @@ describe("Firebase API authentication middleware", () => {
 
     expect(next).toHaveBeenCalledOnce();
     expect(verify).not.toHaveBeenCalled();
+  });
+});
+
+describe("per-user AI rate limiting", () => {
+  it("limits each authenticated user independently and resets the window", () => {
+    let now = 1_000;
+    const middleware = createUserRateLimitMiddleware(2, 1_000, () => now);
+    const createRequest = (uid: string) => {
+      const res = createResponse();
+      res.set = vi.fn();
+      return { req: { body: {}, get: () => "Bearer token" } as any, res, next: vi.fn(), uid };
+    };
+
+    const first = createRequest("user-a");
+    first.res.locals.firebaseUid = first.uid;
+    const second = createRequest("user-a");
+    second.res.locals.firebaseUid = second.uid;
+    const third = createRequest("user-a");
+    third.res.locals.firebaseUid = third.uid;
+    const otherUser = createRequest("user-b");
+    otherUser.res.locals.firebaseUid = otherUser.uid;
+
+    middleware(first.req, first.res, first.next);
+    middleware(second.req, second.res, second.next);
+    middleware(third.req, third.res, third.next);
+    middleware(otherUser.req, otherUser.res, otherUser.next);
+
+    expect(first.next).toHaveBeenCalledOnce();
+    expect(second.next).toHaveBeenCalledOnce();
+    expect(third.res.statusCode).toBe(429);
+    expect(third.res.set).toHaveBeenCalledWith("Retry-After", "1");
+    expect(otherUser.next).toHaveBeenCalledOnce();
+
+    now = 2_000;
+    const reset = createRequest("user-a");
+    reset.res.locals.firebaseUid = reset.uid;
+    middleware(reset.req, reset.res, reset.next);
+    expect(reset.next).toHaveBeenCalledOnce();
+  });
+
+  it("does not rate-limit public static demo responses by a missing uid", () => {
+    const middleware = createUserRateLimitMiddleware(1, 60_000, () => 1_000);
+    const res = createResponse();
+    res.set = vi.fn();
+    const next = vi.fn();
+    middleware({ body: { isDemo: true }, get: () => undefined } as any, res, next);
+    expect(next).toHaveBeenCalledOnce();
+    expect(res.statusCode).toBe(200);
   });
 });

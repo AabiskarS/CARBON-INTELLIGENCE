@@ -43,3 +43,44 @@ export function createFirebaseAuthMiddleware(verifyToken: FirebaseIdTokenVerifie
     }
   };
 }
+
+/**
+ * Lightweight per-process per-user limit for AI endpoints. This protects a
+ * single service instance; use a shared store if the deployment scales out.
+ */
+export function createUserRateLimitMiddleware(
+  maxRequests = 30,
+  windowMs = 60_000,
+  now: () => number = Date.now,
+): RequestHandler {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  return (req, res, next) => {
+    const uid = res.locals.firebaseUid;
+    // Explicit public demo requests have no user identity and only return static data.
+    if (typeof uid !== "string" || !uid) return next();
+
+    const currentTime = now();
+    let bucket = buckets.get(uid);
+    if (!bucket || bucket.resetAt <= currentTime) {
+      bucket = { count: 0, resetAt: currentTime + windowMs };
+    }
+
+    if (bucket.count >= maxRequests) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - currentTime) / 1000));
+      res.set("Retry-After", String(retryAfterSeconds));
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again." });
+    }
+
+    bucket.count += 1;
+    buckets.set(uid, bucket);
+
+    if (buckets.size > 5000) {
+      for (const [key, value] of buckets) {
+        if (value.resetAt <= currentTime) buckets.delete(key);
+      }
+    }
+
+    return next();
+  };
+}
