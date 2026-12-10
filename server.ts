@@ -181,8 +181,15 @@ app.post("/api/upload-bill", async (req, res) => {
       return res.json(DEMO_BILL_EXTRACTION);
     }
 
-    if (!fileData || !mimeType) {
-      return res.status(400).json({ error: "Missing fileData (base64 string) or mimeType" });
+    const allowedMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
+    if (
+      typeof fileData !== "string" ||
+      fileData.length === 0 ||
+      fileData.length > 20_000_000 ||
+      typeof mimeType !== "string" ||
+      !allowedMimeTypes.has(mimeType)
+    ) {
+      return res.status(400).json({ error: "A valid PDF, PNG, or JPEG invoice under the upload size limit is required." });
     }
 
     const ai = getGeminiClient();
@@ -287,8 +294,16 @@ app.post("/api/insights", async (req, res) => {
       return res.json(DEMO_INSIGHTS_REPORT);
     }
 
-    if (!company) {
-      return res.status(400).json({ error: "Company details are required" });
+    if (
+      !company ||
+      typeof company !== "object" ||
+      typeof company.name !== "string" ||
+      company.name.trim().length === 0 ||
+      company.name.length > 200 ||
+      !activities ||
+      typeof activities !== "object"
+    ) {
+      return res.status(400).json({ error: "Valid company details and activity data are required." });
     }
 
     const ai = getGeminiClient();
@@ -368,8 +383,19 @@ app.post("/api/chat", async (req, res) => {
   try {
     const { messages, company, activities } = req.body;
 
-    if (!messages || !Array.isArray(messages)) {
-      return res.status(400).json({ error: "A list of chat messages is required" });
+    if (
+      !Array.isArray(messages) ||
+      messages.length === 0 ||
+      messages.length > 40 ||
+      messages.some((message: any) =>
+        !message ||
+        typeof message.content !== "string" ||
+        message.content.length === 0 ||
+        message.content.length > 6_000 ||
+        !["user", "bot", "assistant"].includes(message.role)
+      )
+    ) {
+      return res.status(400).json({ error: "A valid list of up to 40 chat messages is required." });
     }
 
     // Public demo requests may return only static canned content.
