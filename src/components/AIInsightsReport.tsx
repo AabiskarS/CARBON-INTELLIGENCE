@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Company, Activity, EMISSION_FACTORS } from "../types";
 import { Sparkles, Loader2, AlertTriangle, ShieldCheck, Download, Calendar, Flame, Zap, Award, Info } from "lucide-react";
 import { DEMO_INSIGHTS_REPORT } from "../demoResponses";
+import { getAuthenticatedApiHeaders } from "../lib/api";
 
 interface AIInsightsReportProps {
   company: Company;
@@ -92,7 +93,7 @@ export default function AIInsightsReport({ company, activities, isDemoMode }: AI
     try {
       const response = await fetch("/api/insights", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthenticatedApiHeaders(),
         body: JSON.stringify({
           company,
           activities: {
