@@ -291,6 +291,15 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
             </span>
           </div>
 
+          <div className="p-3 bg-white border border-slate-200 rounded-xl">
+            <p className="text-xs font-semibold text-slate-700">Source document</p>
+            <p className="text-sm text-slate-900">{file?.name || "Uploaded utility bill"}</p>
+            <p className="text-xs text-slate-500">
+              {file?.type || "Unknown file type"}{file ? ` · ${(file.size / (1024 * 1024)).toFixed(2)} MB` : ""}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">The AI values below are retained separately from your corrections.</p>
+          </div>
+
           <div className="p-4 bg-white border border-teal-200/60 rounded-xl space-y-2">
             <div className="flex items-start text-xs text-slate-600 gap-1.5">
               <HelpCircle className="h-4 w-4 text-violet-600 flex-shrink-0 mt-0.5" />
@@ -355,6 +364,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
                 placeholder="e.g. 01/12/2025 - 31/12/2025"
                 required
               />
+              <p className="mt-1 text-xs text-slate-500">AI extracted: {extractedData.billingPeriod ?? "Not extracted / ambiguous"}</p>
             </div>
 
             <div>
@@ -371,6 +381,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
                 <option value="electricity">Direct Grid Electricity (Scope 2)</option>
                 <option value="natural_gas">Natural Gas Pipeline (Scope 1)</option>
               </select>
+              <p className="mt-1 text-xs text-slate-500">AI extracted: {extractedData.fuelType ?? "Not extracted / ambiguous"}</p>
             </div>
           </div>
 
@@ -388,6 +399,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
                 required
               />
+              <p className="mt-1 text-xs text-slate-500">AI extracted: {extractedData.consumptionKWh ?? "Not extracted / ambiguous"} kWh</p>
             </div>
 
             <div>
@@ -403,6 +415,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
                 className="w-full bg-white px-3 py-2 border border-slate-200 focus:ring-2 focus:ring-teal-500 rounded-xl text-slate-900 text-sm focus:outline-hidden"
                 required
               />
+              <p className="mt-1 text-xs text-slate-500">AI extracted: {extractedData.totalCostEur ?? "Not extracted / ambiguous"} EUR</p>
             </div>
           </div>
 
