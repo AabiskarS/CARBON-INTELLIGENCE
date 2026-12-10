@@ -13,7 +13,7 @@ import { isExplicitDemoRequest } from "./src/lib/demoMode";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import firebaseConfig from "./firebase-applet-config.json";
-import { createFirebaseAuthMiddleware, FirebaseAuthConfigurationError } from "./src/lib/firebaseAuth";
+import { createFirebaseAuthMiddleware, createUserRateLimitMiddleware, FirebaseAuthConfigurationError } from "./src/lib/firebaseAuth";
 import { normalizeInvoiceExtraction } from "./src/lib/invoiceExtraction";
 
 dotenv.config();
@@ -72,7 +72,7 @@ const requireFirebaseAuth = createFirebaseAuthMiddleware(async (token) => {
 
 // All API routes are protected. Only explicit demo requests can bypass auth,
 // and those paths return static canned data without invoking Gemini or Firestore.
-app.use("/api", requireFirebaseAuth);
+app.use("/api", requireFirebaseAuth, createUserRateLimitMiddleware(30, 60_000));
 
 
 // Helper to translate Gemini API errors into user-friendly messages with appropriate HTTP status codes
