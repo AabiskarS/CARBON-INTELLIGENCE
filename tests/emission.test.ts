@@ -39,6 +39,22 @@ describe('calculateEmissions', () => {
     expect(result).toBe(2680000);
   });
 
+  it('rejects negative measurements', () => {
+    expect(() => calculateEmissions(-1, 'electricity')).toThrow(RangeError);
+  });
+
+  it('rejects NaN measurements', () => {
+    expect(() => calculateEmissions(Number.NaN, 'electricity')).toThrow(RangeError);
+  });
+
+  it('rejects infinite measurements', () => {
+    expect(() => calculateEmissions(Number.POSITIVE_INFINITY, 'diesel')).toThrow(RangeError);
+  });
+
+  it('rejects unknown sub-types instead of silently reporting zero emissions', () => {
+    expect(() => calculateEmissions(100, 'unknown' as any)).toThrow(RangeError);
+  });
+
 });
 
 describe('getEmissionFactor', () => {
@@ -59,8 +75,8 @@ describe('getEmissionFactor', () => {
     expect(getEmissionFactor('natural_gas')).toBe(0.202);
   });
 
-  it('returns 0 for an unknown sub-type', () => {
-    expect(getEmissionFactor('unknown' as any)).toBe(0);
+  it('rejects an unknown sub-type instead of returning a zero factor', () => {
+    expect(() => getEmissionFactor('unknown' as any)).toThrow(RangeError);
   });
 
 });

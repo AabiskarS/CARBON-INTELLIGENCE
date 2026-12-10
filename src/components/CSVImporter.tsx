@@ -5,6 +5,7 @@
 
 import React, { useState, useRef } from "react";
 import { Facility, Activity, ActivityCategory, EMISSION_FACTORS } from "../types";
+import { parseCsvRecords, isValidIsoDate, isFiniteNonNegative, isCsvUnitCompatible, isDuplicateActivityRow } from "../lib/csv";
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle, RefreshCw, Layers } from "lucide-react";
 
 interface CSVImporterProps {
@@ -63,15 +64,15 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         return;
       }
 
-      const lines = text.split(/\r?\n/);
-      if (lines.length < 2) {
+      const records = parseCsvRecords(text);
+      if (records.length < 2) {
         setErrorMsg("CSV must contain at least a header row and one transactional activity line.");
         return;
       }
 
       // Read header keys
       // Expected headers: date, facility, category, value, unit, subtype, cost, description
-      const headers = lines[0].toLowerCase().split(",").map(h => h.trim().replace(/['"]/g, ""));
+      const headers = records[0].map(h => h.trim().toLowerCase());
       
       const dateIdx = headers.indexOf("date");
       const facilityIdx = headers.indexOf("facility");
@@ -88,30 +89,30 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
       }
 
       const rowsToImport: ParsedRow[] = [];
+      const seenRows = new Set<string>();
 
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line) continue; // Skip blank lines
-
-        // Parse line respecting quotes optionally (basic split is fully adequate for simple CSV rows)
-        const columns = line.split(",").map(col => col.trim().replace(/['"]/g, ""));
+      for (let i = 1; i < records.length; i++) {
+        const columns = records[i].map(col => col.trim());
+        if (columns.every(col => col === "")) continue; // Skip blank records
         
         const rawDate = columns[dateIdx] || "";
         const rawFacility = columns[facilityIdx] || "";
         const rawCategory = columns[categoryIdx] || "";
-        const rawValue = Number(columns[valueIdx]);
+        const rawValueText = columns[valueIdx] || "";
+        const rawValue = rawValueText === "" ? Number.NaN : Number(rawValueText);
         const rawUnit = (columns[unitIdx] || "").toLowerCase();
         const rawSubtype = (columns[subtypeIdx] || "").toLowerCase();
-        const rawCost = costIdx !== -1 && columns[costIdx] ? Number(columns[costIdx]) : undefined;
+        const rawCostText = costIdx !== -1 ? (columns[costIdx] || "") : "";
+        const rawCost = rawCostText === "" ? undefined : Number(rawCostText);
         const rawDesc = descIdx !== -1 ? columns[descIdx] || "" : "CSV Ingestion Load";
 
         let isValid = true;
         let error = "";
 
         // Validate date
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        if (!isValidIsoDate(rawDate)) {
           isValid = false;
-          error = "Date must be in absolute YYYY-MM-DD format.";
+          error = "Date must be a real calendar date in YYYY-MM-DD format.";
         }
 
         // Match facility
@@ -130,30 +131,63 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
         let subType: Activity['subType'] = "electricity";
 
         const normCat = rawCategory.toLowerCase();
+        const normSubtype = rawSubtype.replace(/[\\s-]+/g, "_");
         if (normCat.includes("electricity") || normCat.includes("scope2")) {
           category = "scope2_electricity";
           subType = "electricity";
+          if (normSubtype && normSubtype !== "electricity") {
+            isValid = false;
+            error = "Scope 2 electricity rows must use the electricity subtype.";
+          }
         } else if (normCat.includes("stationary") || normCat.includes("gas") || normCat.includes("heating")) {
           category = "scope1_stationary";
-          subType = rawSubtype.includes("gas") ? "natural_gas" : "diesel";
+          if (!normSubtype || normSubtype === "diesel") {
+            subType = "diesel";
+          } else if (normSubtype === "gas" || normSubtype === "natural_gas") {
+            subType = "natural_gas";
+          } else {
+            isValid = false;
+            error = "Stationary combustion subtype must be diesel or natural_gas.";
+          }
         } else if (normCat.includes("mobile") || normCat.includes("fleet") || normCat.includes("car")) {
           category = "scope1_mobile";
-          subType = rawSubtype.includes("petrol") || rawSubtype.includes("gasolina") ? "petrol" : "diesel";
+          if (!normSubtype || normSubtype === "diesel") {
+            subType = "diesel";
+          } else if (normSubtype === "petrol" || normSubtype === "gasolina") {
+            subType = "petrol";
+          } else {
+            isValid = false;
+            error = "Mobile combustion subtype must be diesel or petrol.";
+          }
         } else {
           isValid = false;
           error = `Category must be 'scope1_stationary', 'scope1_mobile', or 'scope2_electricity'.`;
         }
 
-        // Calculate emissions preview if valid
-        let calcEmissions = 0;
-        if (isValid && !isNaN(rawValue)) {
-          const factorObj = EMISSION_FACTORS[subType];
-          if (factorObj) {
-            calcEmissions = rawValue * factorObj.factor;
-          }
-        } else {
+        // Validate numeric values and subtype/unit compatibility before calculating.
+        const expectedUnit = EMISSION_FACTORS[subType].unit;
+        if (!isFiniteNonNegative(rawValue)) {
           isValid = false;
-          if (!error) error = "Measurement value must be a valid positive number.";
+          error = "Measurement value must be a finite, non-negative number.";
+        }
+        if (rawUnit && !isCsvUnitCompatible(subType, rawUnit)) {
+          isValid = false;
+          error = `Unit does not match the selected subtype (${expectedUnit}).`;
+        }
+        if (rawCost !== undefined && !isFiniteNonNegative(rawCost)) {
+          isValid = false;
+          error = "Cost must be a finite, non-negative number when provided.";
+        }
+
+        const duplicateKey = [rawDate, matchedFacility?.id || rawFacility.toLowerCase(), category, subType, rawValue, expectedUnit].join("|");
+        if (isDuplicateActivityRow(duplicateKey, seenRows)) {
+          isValid = false;
+          error = "Duplicate activity row detected.";
+        }
+
+        let calcEmissions = 0;
+        if (isValid) {
+          calcEmissions = rawValue * EMISSION_FACTORS[subType].factor;
         }
 
         rowsToImport.push({
@@ -162,8 +196,8 @@ export default function CSVImporter({ facilities, onImportActivities }: CSVImpor
           facilityId: matchedFacility?.id || "unassigned",
           category,
           subType,
-          value: isNaN(rawValue) ? 0 : rawValue,
-          unit: (rawUnit === "litres" || rawUnit === "litros") ? "litres" : "kWh",
+          value: Number.isFinite(rawValue) ? rawValue : 0,
+          unit: expectedUnit,
           cost: rawCost,
           description: rawDesc || `CSV line ${i}`,
           isValid,
