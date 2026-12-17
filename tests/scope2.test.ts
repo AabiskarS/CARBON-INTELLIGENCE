@@ -90,7 +90,7 @@ describe("calculateScope2Emissions", () => {
   it("rejects activity dates outside a factor's validity window", () => {
     expect(calculateScope2Emissions(1000, "location_based", locationFactor, {
       ...context,
-      activityDate: "2026-01-01",
+      activityDate: "2025-12-31",
     })).toMatchObject({ status: "unavailable", reason: "reporting_year_mismatch" });
   });
 
@@ -99,6 +99,27 @@ describe("calculateScope2Emissions", () => {
       .toMatchObject({ status: "unavailable", reason: "invalid_consumption" });
     expect(calculateScope2Emissions(Number.NaN, "location_based", locationFactor, context))
       .toMatchObject({ status: "unavailable", reason: "invalid_consumption" });
+  });
+
+  it("requires Scope 2 Quality Criteria evidence for supplier and contractual factors", () => {
+    for (const basis of ["supplier_specific", "contractual_instrument"] as const) {
+      expect(calculateScope2Emissions(1000, "market_based", {
+        ...marketFactor,
+        basis,
+      }, context)).toMatchObject({ status: "unavailable", reason: "factor_not_approved" });
+    }
+    expect(calculateScope2Emissions(1000, "market_based", {
+      ...marketFactor,
+      basis: "supplier_specific",
+      qualityCriteriaVerified: true,
+    }, context)).toMatchObject({ status: "calculated" });
+  });
+
+  it("rejects impossible calendar dates", () => {
+    expect(calculateScope2Emissions(1000, "location_based", locationFactor, {
+      ...context,
+      activityDate: "2025-02-31",
+    })).toMatchObject({ status: "unavailable", reason: "reporting_year_mismatch" });
   });
 
   it("does not calculate when the factor basis is inconsistent with its method", () => {
