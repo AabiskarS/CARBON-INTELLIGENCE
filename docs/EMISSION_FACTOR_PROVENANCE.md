@@ -70,18 +70,17 @@ A factor record should include at least:
 
 Every calculated activity should preserve the factor ID/version and formula version used at calculation time. Updating a factor must not silently recalculate historical records. A deliberate recalculation should create an auditable new result while retaining the original.
 
-## Implementation decision required
+## Implementation decision — Option B approved
 
-The repository owner must choose the electricity reporting design before a coefficient is changed:
+The repository owner selected **dual Scope 2 outputs: separate location-based and market-based calculations**. Each result must use a distinct, method-appropriate factor record with its own geography, reporting year, validity period, source, version, and calculation provenance. The two results must never be blended.
 
-1. Keep the current single-factor model temporarily, but mark its electricity factor as unresolved and disclose the limitation; or
-2. Implement dual Scope 2 outputs (location-based and market-based) with separate source selection, factor versions, and activity provenance.
+This decision approves the reporting architecture, **not any numeric coefficient**. The existing 0.235 kg CO2e/kWh electricity value remains unresolved and must not be relabelled as either method. The Scope 2 dual-method design and staged implementation are documented in `docs/SCOPE2_DUAL_REPORTING_DESIGN.md`.
 
-The technically stronger long-term design is dual reporting where the applicable market and available data support it. That is a product/methodology decision, not a safe unilateral code change. The 0.235 factor and all three fuel factors remain unchanged until the chosen sources and calculation bases are approved.
+APA's 2025 Portuguese publication reports electricity-production factors. Those figures are not automatically consumption-based location-based factors. AIB's residual mix is relevant to the market-based method, but the exact Portugal factor, unit, gas coverage, and activity-year applicability must be verified before activation. See the design document for the source assessment and remaining evidence checks.
 
 ## Acceptance checklist
 
-- [ ] Owner selects the Scope 2 method/model.
+- [x] Owner selects the Scope 2 method/model: Option B (dual reporting).
 - [ ] Electricity source/year/region and exact factor row are approved.
 - [ ] Fuel source rows and conversion bases are verified.
 - [ ] Versioned factor registry and calculation provenance are reviewed.
