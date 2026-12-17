@@ -195,6 +195,7 @@ export default function BillUploadForm({ facilities, onAddActivity, isDemoMode }
       value: Number(reviewConsumption),
       unit: "kWh",
       cost: Number(reviewCost),
+      isExtracted: true,
       description: `AI Extracted EDP/Invoice - Billing Period: "${reviewPeriod}"`
     });
 

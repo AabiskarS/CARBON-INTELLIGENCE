@@ -13,7 +13,7 @@ import {
   deleteDoc,
   writeBatch
 } from "firebase/firestore";
-import { Company, Activity } from "./types";
+import { Company, Activity, EMISSION_FACTORS } from "./types";
 import { calculateEmissions } from "./lib/emissions";
 import { auth, db, signOut, handleFirestoreError, OperationType, googleProvider, signInWithPopup } from "./lib/firebase";
 import { DEMO_COMPANY, DEMO_ACTIVITIES } from "./demoResponses";
@@ -271,10 +271,13 @@ export default function App() {
 
   // Add individual activity to Firestore (or in-memory in Demo Mode)
   const handleAddActivity = async (newAct: Omit<Activity, "id" | "emissions">) => {
+    const factorEntry = EMISSION_FACTORS[newAct.subType];
     const emissionsEquivalent = calculateEmissions(newAct.value, newAct.subType);
     const activityId = `act-${Date.now()}`;
+    const calculatedAt = new Date().toISOString();
 
-    // Guarantee no undefined fields can ever be passed to Firestore
+    // Preserve the exact legacy calculation inputs. The factor's source and
+    // Scope 2 accounting method remain unresolved; do not imply approval.
     const sanitizedActivity: Record<string, any> = {
       id: activityId,
       date: newAct.date || new Date().toISOString().split("T")[0],
@@ -284,10 +287,22 @@ export default function App() {
       value: Number(newAct.value) || 0,
       unit: newAct.unit || "kWh",
       emissions: emissionsEquivalent,
+      emissionsProvenance: {
+        resultType: "application_calculated",
+        outputUnit: "kg CO2e",
+        formulaVersion: "legacy-linear-v1",
+        factorValue: factorEntry.factor,
+        factorUnit: `kg CO2e/${factorEntry.unit}`,
+        factorDescription: factorEntry.description,
+        factorStatus: "unresolved",
+        accountingMethod: "unresolved",
+        calculatedAt
+      },
+      isExtracted: newAct.isExtracted === true,
       cost: newAct.cost !== undefined && newAct.cost !== null && !isNaN(Number(newAct.cost)) ? Number(newAct.cost) : null,
       description: newAct.description !== undefined && newAct.description !== null ? String(newAct.description) : "",
       userId: currentUser ? currentUser.uid : "demo-user",
-      createdAt: new Date().toISOString()
+      createdAt: calculatedAt
     };
 
     // Filter out any undefined keys
