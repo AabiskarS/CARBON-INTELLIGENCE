@@ -28,6 +28,6 @@ export function isValidChatMessages(messages: unknown): messages is ChatMessageP
       typeof (message as Record<string, unknown>).content === "string" &&
       ((message as Record<string, unknown>).content as string).length > 0 &&
       ((message as Record<string, unknown>).content as string).length <= 6_000 &&
-      ["user", "bot", "assistant"].includes(String((message as Record<string, unknown>).role))
+      ["user", "bot", "assistant", "model"].includes(String((message as Record<string, unknown>).role))
     );
 }
