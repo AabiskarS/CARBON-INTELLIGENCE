@@ -88,10 +88,10 @@ describe("calculateScope2Emissions", () => {
   });
 
   it("rejects activity dates outside a factor's validity window", () => {
-    expect(calculateScope2Emissions(1000, "location_based", locationFactor, {
-      ...context,
-      activityDate: "2025-12-31",
-    })).toMatchObject({ status: "unavailable", reason: "reporting_year_mismatch" });
+    expect(calculateScope2Emissions(1000, "location_based", {
+      ...locationFactor,
+      validTo: "2025-06-29",
+    }, context)).toMatchObject({ status: "unavailable", reason: "outside_factor_validity" });
   });
 
   it("rejects negative and non-finite consumption", () => {
