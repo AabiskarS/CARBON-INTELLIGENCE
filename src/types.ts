@@ -19,6 +19,19 @@ export interface Company {
 
 export type ActivityCategory = 'scope1_stationary' | 'scope1_mobile' | 'scope2_electricity';
 
+export interface EmissionsCalculationProvenance {
+  /** The result is calculated by this application, not copied from the supplier invoice. */
+  resultType: 'application_calculated';
+  outputUnit: 'kg CO2e';
+  formulaVersion: 'legacy-linear-v1';
+  factorValue: number;
+  factorUnit: 'kg CO2e/kWh' | 'kg CO2e/litre';
+  factorDescription: string;
+  factorStatus: 'unresolved';
+  accountingMethod: 'unresolved';
+  calculatedAt: string;
+}
+
 export interface Activity {
   id: string;
   date: string; // YYYY-MM-DD
@@ -28,9 +41,10 @@ export interface Activity {
   value: number; // in kWh or litres
   unit: 'kWh' | 'litres';
   emissions: number; // in kg CO2e
+  emissionsProvenance?: EmissionsCalculationProvenance;
   cost?: number; // in EUR
   description?: string;
-  isExtracted?: boolean; // Flaq if pre-filled from utility bill
+  isExtracted?: boolean; // Flag if pre-filled from utility bill
   userId?: string;
   createdAt?: string;
 }
@@ -44,7 +58,7 @@ export interface EmissionFactor {
 
 /**
  * Portuguese and IPCC-based emission factors (2025/2026 reference figures).
- * 
+ *
  * CRITICAL WARNING FOR THESIS AND AUDIT WRITING:
  * TODO: These emission factors are subject to annual revisions such as:
  * - Portuguese grid electricity factor is released annually by DGEG (Direção-Geral de Energia e Geologia).
@@ -54,9 +68,9 @@ export interface EmissionFactor {
 export const EMISSION_FACTORS: Record<Activity['subType'], EmissionFactor> = {
   electricity: {
     scope: 2,
-    factor: 0.235, // kg CO2e/kWh - standard Portuguese residual grid mix estimate (DGEG)
+    factor: 0.235, // kg CO2e/kWh - legacy coefficient; source/methodology unresolved
     unit: 'kWh',
-    description: 'DGEG Residual Grid Emission Factor for Portugal'
+    description: 'Unresolved legacy electricity factor (historically labelled DGEG residual grid mix estimate)'
   },
   diesel: {
     scope: 1,
