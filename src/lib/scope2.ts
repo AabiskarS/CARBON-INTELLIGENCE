@@ -27,6 +27,8 @@ export interface Scope2FactorRecord {
   validFrom: string;
   validTo: string;
   status: Scope2FactorStatus;
+  /** Required when market-based supplier/contractual data relies on instruments. */
+  qualityCriteriaVerified?: boolean;
   source: {
     organization: string;
     title: string;
@@ -101,13 +103,21 @@ export function calculateScope2Emissions(
       : MARKET_BASED_BASES.includes(factor.basis);
 
   if (!expectedBasis) return unavailable("basis_mismatch");
+  if (
+    method === "market_based" &&
+    (factor.basis === "supplier_specific" || factor.basis === "contractual_instrument") &&
+    factor.qualityCriteriaVerified !== true
+  ) {
+    return unavailable("factor_not_approved");
+  }
   if (factor.geographyCode !== context.geographyCode) {
     return unavailable("geography_mismatch");
   }
 
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(context.activityDate) ||
-    !Number.isFinite(Date.parse(context.activityDate)) ||
+    !Number.isFinite(Date.parse(`${context.activityDate}T00:00:00.000Z`)) ||
+    new Date(`${context.activityDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== context.activityDate ||
     !Number.isInteger(factor.activityYear) ||
     new Date(context.activityDate).getUTCFullYear() !== factor.activityYear
   ) {
