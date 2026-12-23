@@ -163,7 +163,9 @@ Built as a portfolio project for a **Bachelor's in Engenharia Informática** at 
 
 ## License
 
-MIT
+This project is licensed under the **MIT License**. The full license text, including the copyright notice and permission terms, is available in the [`LICENSE`](LICENSE) file.
+
+The MIT license applies to this project's original code and accompanying materials. Third-party dependencies, trademarks, external services, and assets retain their respective owners' rights and licenses; consult their individual license terms where applicable.
 
 ---
 
